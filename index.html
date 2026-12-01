@@ -90,7 +90,7 @@
   <footer>INVST Gaming · Twitch Helix data · collected every 3 hours · powered by a Raspberry Pi · <a href="mailto:invstgaming@gmail.com">invstgaming@gmail.com</a></footer>
 </div>
 
-<script src="assets/common.js?v=30"></script>
+<script src="assets/common.js?v=31"></script>
 <script>
 /* "Today": the home page reads the latest snapshot plus the Trending, Publishers and
    Trends slices, and writes the day's story — a headline, then one card per page,
@@ -136,8 +136,9 @@ function buildToday(ov, tr, pb, hs){
     `Below are today's biggest stories from each part of the site.`;
   const iso = ov.latest_snapshot || ov.generated_at;
   if(iso) document.getElementById("kicker").textContent = "Today · " + fmtDay(iso);
-  const days = new Set((ov.trend || []).map(t => t.day)).size;
-  document.getElementById("dateline").textContent = `Top ${cur.length} categories · ${days} days of data`;
+  const tdays = (ov.trend || []).map(t => t.day).sort();
+  const since = tdays.length ? new Date(tdays[0]).toLocaleDateString("en-GB", {month:"short", year:"numeric", timeZone:"UTC"}) : "";
+  document.getElementById("dateline").textContent = `Top ${cur.length} categories` + (since ? ` · data since ${since}` : "");
 
   /* --- story cards: one per page --- */
   const cards = [];

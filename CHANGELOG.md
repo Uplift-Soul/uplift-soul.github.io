@@ -20,6 +20,30 @@ Format follows [Keep a Changelog](https://keepachangelog.com/); versions are
 
 ---
 
+## [2.8.0] — 2026-12-01 — Data off the public history
+
+### Changed
+- **Data is no longer committed to `main`.** The Pi now publishes the JSON to a `data`
+  branch that only ever holds the latest copy (one commit, replaced each run), and the
+  deploy combines the site code on `main` with it. The repository's branches no longer
+  accumulate a replayable history of every published snapshot.
+- The 2024–25 archive in the viewership trend is published at **weekly** resolution
+  (the mean of each week's daily peaks); the live era stays daily. The trend chart's
+  smoothing is now a 7-day time window, so weekly points aren't smeared.
+- Footer: "© INVST Gaming — data and analysis all rights reserved". README separates
+  the code licence (MIT) from the data (all rights reserved).
+- Cache-bust bumped (`common.js?v=31`).
+
+### Removed
+- Every data file from the repository's history (rewritten), along with the
+  automated data commits.
+
+### Notes
+- GitHub can keep replaced commits reachable by their exact ID for a while after a
+  rewrite or force-push; they no longer appear in any branch, tag or history.
+- The home page dateline now shows the span of the data ("data since …") rather than
+  a day count, since the archive is weekly.
+
 ## [2.7.1] — 2026-11-23 — Deploy reliability
 
 ### Fixed

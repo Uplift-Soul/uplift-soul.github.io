@@ -1,5 +1,7 @@
 name: Deploy site to GitHub Pages
 
+# Runs on code pushes to main, and on demand: the Pi triggers it (workflow_dispatch)
+# after replacing the `data` branch with the latest JSON.
 on:
   push:
     branches: [main]
@@ -24,8 +26,16 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout
+      - name: Checkout site code
         uses: actions/checkout@v7
+        with:
+          ref: main
+      # the data branch holds only the latest JSON (one commit, replaced each run)
+      - name: Checkout data
+        uses: actions/checkout@v7
+        with:
+          ref: data
+          path: _data
       - name: Configure Pages
         uses: actions/configure-pages@v6
       # publish only the site itself - repo docs (README, CHANGELOG, LICENSE)
@@ -33,7 +43,8 @@ jobs:
       - name: Assemble site
         run: |
           mkdir _site
-          cp -r *.html *.json assets CNAME robots.txt sitemap.xml _site/
+          cp -r *.html assets CNAME robots.txt sitemap.xml _site/
+          cp _data/*.json _site/
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v5
         with:

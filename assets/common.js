@@ -684,7 +684,7 @@ function flash(el){
     const b = document.createElement("button");
     b.type = "button"; b.className = "privacy-link"; b.textContent = "Privacy settings";
     b.addEventListener("click", () => build(true));
-    f.append(" · ", a, " · ", b);
+    f.append(" · ", a, " · ", b, " · © INVST Gaming — data and analysis all rights reserved");
   };
   /* lets the privacy page offer the same "change your choice" control inline */
   window.openPrivacySettings = () => build(true);

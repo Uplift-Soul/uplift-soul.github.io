@@ -89,7 +89,7 @@
 
   <section class="panel trend">
     <h2>Viewership Trend</h2>
-    <div class="cap">Peak concurrent viewers per category, smoothed to a 7-day rolling average. Opens on the live feed; Archive and All add the 2024–25 data (the break in the lines is the gap before live collection began). <b>Log scale</b> spaces the lines evenly when one category dwarfs the rest — it switches on by itself when that happens.</div>
+    <div class="cap">Peak concurrent viewers per category, smoothed to a 7-day rolling average (the 2024–25 archive is shown weekly). Opens on the live feed; Archive and All add the 2024–25 data (the break in the lines is the gap before live collection began). <b>Log scale</b> spaces the lines evenly when one category dwarfs the rest — it switches on by itself when that happens.</div>
     <div class="chartbox"><canvas id="trend"></canvas></div>
   </section>
 
@@ -120,7 +120,7 @@
   <footer>INVST Gaming · Twitch Helix data · collected every 3 hours · powered by a Raspberry Pi · <a href="mailto:invstgaming@gmail.com">invstgaming@gmail.com</a></footer>
 </div>
 
-<script src="assets/common.js?v=30"></script>
+<script src="assets/common.js?v=31"></script>
 <script>
 /* months / window dates are date-only strings (UTC midnight) — always format them
    in UTC, or visitors west of GMT see the previous month/day */
@@ -262,7 +262,7 @@ const tipOpts = {backgroundColor:CHART_THEME.tipBg, borderColor:CHART_THEME.tipB
 function renderTrend(data){
   const trend=data.trend||[];
   const cats=[...new Set(trend.map(t=>t.category))];
-  const W=7; // trailing window: smooths daily jitter into a readable trend line
+  const W=7*864e5; // trailing 7-day window: smooths daily jitter; weekly archive points pass through as-is
   const datasets=cats.map((cat,i)=>{
     const raw=trend.filter(t=>t.category===cat).map(t=>({x:t.day,y:t.viewership}))
       .sort((a,b)=>a.x<b.x?-1:a.x>b.x?1:0);
@@ -270,7 +270,8 @@ function renderTrend(data){
        gaps (>45 days) so it never interpolates across the archive→live gap */
     const out=[]; let seg=[];
     const emit=()=>{ for(let k=0;k<seg.length;k++){
-      let s=0,n=0; for(let m=Math.max(0,k-W+1);m<=k;m++){ s+=seg[m].y; n++; }
+      const t=+new Date(seg[k].x); let s=0,n=0;
+      for(let m=k;m>=0 && t-new Date(seg[m].x)<W;m--){ s+=seg[m].y; n++; }
       out.push({x:seg[k].x, y:Math.round(s/n)}); } };
     for(const p of raw){
       if(seg.length && (new Date(p.x)-new Date(seg[seg.length-1].x) > 45*864e5)){ emit(); out.push({x:p.x, y:null}); seg=[]; }

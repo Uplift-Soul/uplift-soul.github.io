@@ -35,20 +35,22 @@ site on GitHub Pages.
 Twitch Helix API
       │  every ~3h (cron on a Raspberry Pi)
       ▼
-  collector ──► PostgreSQL ──► publish.py ──► *.json
-                                              │  git commit + push
+  collector ──► PostgreSQL ──► publish.py ──► *.json on the `data` branch
+                                              │  (latest copy only, replaced each run)
                                               ▼
-                                  GitHub Pages (Actions) ──► invstgaming.co.uk
+              main (site code) + data ──► GitHub Pages (Actions) ──► invstgaming.co.uk
 ```
 
 - A **collector** queries Twitch's Helix API (top 50 categories + their streams) and
   writes snapshots into **PostgreSQL** on the Pi.
-- **`publish.py`** reads the database and emits the JSON the frontend consumes, then
-  commits and pushes.
+- **`publish.py`** reads the database and emits the JSON the frontend consumes. It
+  replaces the `data` branch with a single fresh commit (no history is kept) and then
+  triggers the deploy, which combines the site code on `main` with that branch.
 - The **frontend** is vanilla HTML/CSS/JS (no build step) plus Chart.js. It fetches
   the JSON and auto-refreshes every 90 seconds (paused while the tab is hidden).
 - **Deployment** is a GitHub Actions workflow (`.github/workflows/deploy.yml`) with
-  `cancel-in-progress`, so the frequent data pushes never jam the deploy queue.
+  `cancel-in-progress`. It runs on pushes to `main` and when the Pi triggers it after
+  each data update, so frequent updates never jam the deploy queue.
 
 > The collector and `publish.py` run only on the Pi and are **gitignored** (they hold
 > database/API credentials), so they are not part of this repository.
@@ -96,7 +98,6 @@ Twitch Helix API
 │   ├── common.js
 │   ├── favicon.svg
 │   └── og.png
-├── *.json                # data published by the Pi (overview / live / history / trending / publishers / data)
 ├── .github/workflows/    # deploy.yml (Pages deploy) · freshness.yml (stale-data alarm)
 ├── robots.txt · sitemap.xml
 ├── CNAME                 # custom domain
@@ -107,9 +108,12 @@ Twitch Helix API
 
 ## Local development
 
-It's a static site — just serve the folder:
+It's a static site. The data isn't in `main`, so fetch the latest copy from the `data`
+branch first (the files are gitignored), then serve the folder:
 
 ```bash
+git fetch origin data
+for f in $(git ls-tree --name-only origin/data); do git show origin/data:$f > $f; done
 python -m http.server 8000
 # open http://localhost:8000
 ```
@@ -125,11 +129,16 @@ locally use the `.html` form (`/live.html`).
   on every page (including `404.html`) whenever they change.
 - **Dates** — date-only strings from the JSON (`"2026-10-01"`) are UTC midnight; format
   them with `timeZone:"UTC"` or visitors west of GMT see the previous day/month.
-- **Deploy** — every push to `main` triggers the Pages Actions workflow.
+- **Deploy** — every push to `main` triggers the Pages Actions workflow; the Pi also
+  triggers it (workflow_dispatch) after each data update.
 
 ## License
 
-[MIT](LICENSE) © 2026 Upliftsoul
+The **code** in this repository is [MIT](LICENSE) © 2026 Upliftsoul.
+
+The **data and analysis** published on invstgaming.co.uk (the figures, rankings,
+breakout cohorts and attention-share results) are © INVST Gaming, all rights reserved —
+they may not be copied, republished or resold without permission.
 
 ---
 

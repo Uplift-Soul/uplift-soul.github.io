@@ -16,3 +16,7 @@ brand-concepts/
 
 # Local editor workspace file
 *.code-workspace
+
+# Data JSON is published on the `data` branch (latest copy only, no history) and
+# merged in at deploy time - it must never be committed to main.
+/*.json
