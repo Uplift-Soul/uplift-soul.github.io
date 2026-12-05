@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Games · INVST Gaming</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/assets/v3.css?v=1">
+<script src="/assets/v3.js?v=1"></script>
+</head>
+<body>
+<main class="wrap" id="app"><div class="phead"><div class="skel" style="height:34px;width:30%"></div></div></main>
+<script>
+V3.page("games", (m, app) => {
+  const {compact, full, pct, esc, change, delta, gameLink, pubLink, info, spark, sampleTag, DAY, avg, lastN, statusTag} = V3;
+  const all = [...m.games.values()].map(g => {
+    const p7 = g.peak7 ?? avg(lastN(g.daily, 7)), prev = g.peak7prev ?? avg(lastN(g.daily, 7, 7));
+    return {...g, d:change(g.now, g.yday), p7, w:change(p7, prev), bo:g.breakout?.trend || null};
+  });
+  const shown = all.filter(g => g.hasPage || g.now != null || (g.breakout && g.breakout.trend !== "dropped"));
+
+  app.innerHTML = `
+  <div class="phead">
+    <div class="crumbs">Games</div>
+    <h1>Games on Twitch</h1>
+    <p class="sub">Every category in the latest top 50, ranked by concurrent viewers. Click a game for its trend, rank history and audience.</p>
+  </div>
+  <div class="card flush">
+    <div style="padding:16px 20px;display:flex;gap:12px;flex-wrap:wrap;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line)">
+      <div class="chips" id="f">
+        <button class="chip on" data-f="games">Games</button><button class="chip" data-f="new">New releases</button>
+        <button class="chip" data-f="nongame">Non-game</button><button class="chip" data-f="all">All</button>
+        <select class="btn" id="genre" aria-label="Filter by genre"><option value="">All genres</option>${[...new Set(shown.map(g => g.genre).filter(Boolean))].sort().map(x => `<option>${esc(x)}</option>`).join("")}</select></div>
+      <div class="ctrls"><input class="filter-input" id="flt" placeholder="Filter by game or publisher">
+        <button class="btn" id="csv">${V3.ICON.dl} CSV</button></div>
+    </div>
+    <div id="tbl"></div>
+  </div>
+  <p class="faint" style="font-size:13px;margin-top:10px">Every game in the latest top 50, plus games with 7+ days in the top 50 over the last 90 days. Trend = daily peak, last 30 days.</p>`;
+
+  const q0 = new URLSearchParams(location.search).get("q") || "";
+  let f = q0 ? "all" : "games", q = q0.toLowerCase(), gen = "";
+  if (q0){ app.querySelector("#flt").value = q0; app.querySelectorAll("#f .chip").forEach(x => x.classList.toggle("on", x.dataset.f === "all")); }
+  const rows = () => shown.filter(g =>
+      (f === "all" || (f === "games" && !g.nongame) || (f === "nongame" && g.nongame) || (f === "new" && g.breakout)) &&
+      (!q || g.name.toLowerCase().includes(q) || (g.publisher || "").toLowerCase().includes(q)) && (!gen || g.genre === gen));
+  const tbl = V3.table(app.querySelector("#tbl"), {rows:rows(), sortKey:"now", dense:true, href:r => V3.gameHref(r.name), cols:[
+    {key:"rank", label:"Twitch rank", cls:"rank", fmt:v => v ?? "—"},
+    {key:"name", label:"Game", fmt:(v,r) => `<div class="name">${gameLink(v)}${r.bo ? " " + statusTag(r.bo) : ""}</div>`},
+    {key:"publisher", label:"Publisher", cls:"hide-sm", fmt:v => `<span class="sec">${v ? pubLink(v) : "—"}</span>`},
+    {key:"genre", label:"Genre", cls:"hide-sm", fmt:v => `<span class="sec">${esc(v || "—")}</span>`},
+    {key:"now", label:`Viewers now`, align:"r", fmt:v => full(v)},
+    {key:"d", label:"24h", align:"r", fmt:v => delta(v)},
+    {key:"p7", label:"Avg daily peak, 7d", align:"r", cls:"hide-sm", fmt:(v,r) => full(v)},
+    {key:"w", label:"7d vs prior", align:"r", cls:"hide-sm", fmt:v => delta(v)},
+    {key:"top10", label:"Top-10 share", align:"r", cls:"hide-sm", fmt:v => v != null ? pct(v) : "—"},
+    {key:"daily", label:"30 days", nosort:true, cls:"hide-sm", fmt:(v,r) => spark(v.filter(p => p[0] > m.asOf - 30*DAY))},
+  ]});
+  app.querySelectorAll("#f .chip").forEach(b => b.onclick = () => {
+    app.querySelectorAll("#f .chip").forEach(x => x.classList.toggle("on", x === b)); f = b.dataset.f; tbl.update(rows()); });
+  app.querySelector("#flt").oninput = e => { q = e.target.value.trim().toLowerCase(); tbl.update(rows()); };
+  app.querySelector("#genre").onchange = e => { gen = e.target.value; tbl.update(rows()); };
+  app.querySelector("#csv").onclick = () => V3.downloadCSV("invst-games", ["rank","game","publisher","viewers_now","change_24h_pct","avg_daily_peak_7d","top10_share_pct"],
+    rows().map(r => [r.rank ?? "", r.name, r.publisher ?? "", r.now ?? "", r.d?.toFixed(1) ?? "", r.p7 != null ? Math.round(r.p7) : "", r.top10 ?? ""]));
+});
+</script>
+</body>
+</html>

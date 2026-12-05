@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Publishers · INVST Gaming</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/assets/v3.css?v=1">
+<script src="/assets/v3.js?v=1"></script>
+</head>
+<body>
+<main class="wrap" id="app"><div class="phead"><div class="skel" style="height:34px;width:30%"></div></div></main>
+<script>
+V3.page("publishers", (m, app) => {
+  const {compact, full, pct, esc, delta, pubLink, gameLink, info, logoTile, spark} = V3;
+  const pubs = [...m.pubs.values()].filter(p => p.pos).sort((a,b) => a.pos - b.pos);
+  const max = pubs[0]?.share || 1;
+  const moverRow = (r, neg) => `<tr class="rowlink" data-h="${V3.esc(V3.pubHref(r.name))}"><td><div class="name">${logoTile(m.pubs.get(r.name) || r)}${pubLink(r.name)}</div></td>
+    <td class="r">${neg ? "−" : "+"}${compact(Math.abs(r.change))}</td><td class="r">${delta(r.pct)}</td></tr>`;
+
+  app.innerHTML = `
+  <div class="phead">
+    <div class="crumbs">Publishers</div>
+    <h1>Publisher attention share</h1>
+    <p class="sub">Which publishers' games hold Twitch's attention: each publisher's share of all tracked game viewers over the last 7 days. ${info("share")}</p>
+  </div>
+  <section class="grid g-main">
+    <div class="card flush">
+      <div style="padding:16px 20px;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--line);gap:12px;flex-wrap:wrap">
+        <div class="seg" id="view"><button class="on" data-v="pub">Publishers</button><button data-v="fr">Franchises</button></div>
+        <button class="btn" id="csv">${V3.ICON.dl} CSV</button></div>
+      <div id="tbl"></div>
+    </div>
+    <div class="grid" style="align-content:start">
+      <div class="card"><div class="card-h"><div><h2>Gaining attention</h2><div class="card-sub">Average daily viewers, last 7 days vs the 7 before</div></div></div>
+        <table class="t"><tbody>${m.gainers.map(r => moverRow(r, false)).join("")}</tbody></table></div>
+      <div class="card"><div class="card-h"><div><h2>Losing attention</h2><div class="card-sub">A −100% means its games fell out of the tracked top 50, not that viewing stopped</div></div></div>
+        <table class="t"><tbody>${m.fallers.map(r => moverRow(r, true)).join("")}</tbody></table></div>
+    </div>
+  </section>`;
+
+  const share = (v, r) => `<div class="sharebar"><div class="track"><div class="fill" style="width:${(v / max * 100).toFixed(1)}%"></div></div><span>${pct(v)}</span></div>`;
+  const pubCols = [
+    {key:"pos", label:"#", cls:"rank"},
+    {key:"name", label:"Publisher", fmt:(v,r) => `<div class="name">${logoTile(r)}${pubLink(v)}</div>`},
+    {key:"share", label:"Share, 7d", fmt:share, sort:r => r.share},
+    {key:"viewers", label:"Avg daily viewers", align:"r", cls:"hide-sm", fmt:v => full(v)},
+    {key:"wkPct", label:"vs prior week", align:"r", fmt:v => v != null ? delta(v) : '<span class="faint">—</span>'},
+    {key:"games", label:"Top games", cls:"hide-sm", nosort:true, fmt:v => `<span class="sec">${(v||[]).filter(n => m.games.get(n)?.now != null).slice(0,3).map(n => gameLink(n)).join(", ") || "—"}</span>`},
+  ];
+  const frMax = m.franchises[0]?.share || 1;
+  const frCols = [
+    {key:"pos", label:"#", cls:"rank"},
+    {key:"name", label:"Franchise", fmt:(v,r) => `<div class="name">${logoTile(r)}${esc(v)}</div>`},
+    {key:"share", label:"Share, 7d", fmt:v => `<div class="sharebar"><div class="track"><div class="fill" style="width:${(v / frMax * 100).toFixed(1)}%"></div></div><span>${pct(v)}</span></div>`},
+    {key:"viewers", label:"Avg daily viewers", align:"r", fmt:v => full(v)},
+  ];
+  const el = app.querySelector("#tbl");
+  let v = "pub";
+  const draw = () => v === "pub" ? V3.table(el, {rows:pubs, cols:pubCols, sortKey:"pos", sortDir:1, href:r => V3.pubHref(r.name)})
+    : V3.table(el, {rows:m.franchises.map((f,i) => ({...f, pos:i+1})), cols:frCols, sortKey:"pos", sortDir:1});
+  draw();
+  app.querySelectorAll("#view button").forEach(b => b.onclick = () => {
+    app.querySelectorAll("#view button").forEach(x => x.classList.toggle("on", x === b)); v = b.dataset.v; draw(); });
+  app.querySelector("#csv").onclick = () => V3.downloadCSV("invst-publisher-share", ["rank","publisher","share_pct_7d","avg_daily_viewers_7d","change_vs_prior_week_pct"],
+    pubs.map(p => [p.pos, p.name, p.share, p.viewers, p.wkPct ?? ""]));
+});
+</script>
+</body>
+</html>

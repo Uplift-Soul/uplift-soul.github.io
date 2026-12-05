@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Publisher · INVST Gaming</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/assets/v3.css?v=1">
+<script src="/assets/v3.js?v=1"></script>
+</head>
+<body>
+<main class="wrap" id="app"><div class="phead"><div class="skel" style="height:34px;width:40%"></div></div></main>
+<script>
+V3.page("publishers", async (m, app) => {
+  const {compact, full, pct, esc, change, delta, gameLink, pubLink, info, spark, sampleTag, fmtDate, DAY, logoTile, windowed} = V3;
+  const slugId = document.body.dataset.slug;
+  const p = [...m.pubs.values()].find(x => x.slug === slugId);
+  const name = p ? p.name : document.querySelector("h1")?.textContent || "This publisher";
+  if (!p){ app.innerHTML = `<div class="phead"><div class="crumbs"><a href="/publishers">Publishers</a></div><h1>${esc(name)}</h1><p class="sub">Not in the current feed.</p></div>`; return; }
+  await V3.loadPublisher(m, p);
+  const games = p.games.map(n => m.games.get(n)).filter(Boolean).sort((a,b) => (b.now||0) - (a.now||0));
+  const live = games.filter(g => g.now != null);
+  const liveSum = live.reduce((s,g) => s + g.now, 0);
+  const all = [...m.pubs.values()].filter(x => x.pos).sort((a,b) => a.pos - b.pos);
+  const i = all.findIndex(x => x.name === p.name);
+  const neighbours = i < 0 ? [] : all.slice(Math.max(0, i - 2), i + 3);
+  const shareHist = p.shareDaily || [];   /* empty until the detail file loads: chart shows "No data" */
+  const cols = ["--s1","--s2","--s3","--s4","--s5","--s6"];
+
+  app.innerHTML = `
+  <div class="phead">
+    <div class="crumbs"><a href="/publishers">Publishers</a> › ${esc(p.name)}</div>
+    <div class="entity-title">${logoTile(p, false)}<h1>${esc(p.name)}</h1></div>
+    <div class="meta">${p.pos ? `<span>Rank <b>#${p.pos}</b> by attention share</span>` : `<span>Outside the top publishers this week</span>`}
+      <span><b>${games.length}</b> tracked game${games.length === 1 ? "" : "s"}</span></div>
+  </div>
+
+  <section class="grid g4">
+    <div class="card tile"><div class="label">Attention share, 7 days ${info("share")}</div>
+      <div class="value">${p.share != null ? pct(p.share) : "—"}</div><div class="ctx">${p.pos ? `#${p.pos} of all publishers` : ""}</div></div>
+    <div class="card tile"><div class="label">Average daily viewers, 7 days ${info("peak")}</div>
+      <div class="value">${compact(p.viewers)}</div><div class="ctx">${p.wkPct != null ? delta(p.wkPct) + " vs prior week" : "Change not in this week's top movers"}</div></div>
+    <div class="card tile"><div class="label">Viewers now, its games</div>
+      <div class="value">${compact(liveSum)}</div><div class="ctx">Across ${live.length} game${live.length === 1 ? "" : "s"} in the top 50</div></div>
+    <div class="card tile"><div class="label">Biggest game now</div>
+      <div class="value">${live[0] ? compact(live[0].now) : "—"}</div><div class="ctx">${live[0] ? gameLink(live[0].name) : "None in the top 50"}</div></div>
+  </section>
+
+  <section class="grid g-main section">
+    <div class="card">
+      <div class="card-h"><div><h2>Attention share over time</h2><div class="card-sub">Share of tracked game viewers, daily</div></div>${V3.chartTools({id:"share"})}</div>
+      <div id="share"></div><div id="share-table" hidden></div>
+    </div>
+    <div class="card">
+      <div class="card-h"><div><h2>Where its viewers are</h2><div class="card-sub">Its games' viewers right now</div></div></div>
+      ${live.length ? `<div class="seg-bar">${live.slice(0,6).map((g,k) => `<div style="flex:${g.now};background:var(${cols[k]});${k===3?"color:#0b0b0b":""}" title="${esc(g.name)}: ${full(g.now)}">${g.now / liveSum >= .15 ? Math.round(g.now / liveSum * 100) + "%" : ""}</div>`).join("")}</div>
+        <div class="seg-legend">${live.slice(0,6).map((g,k) => `<a href="${V3.esc(V3.gameHref(g.name))}"><i style="background:var(${cols[k]})"></i>${esc(g.name)}</a>`).join("")}</div>` : `<p class="faint">None of its games are in the top 50 right now.</p>`}
+      <table class="t" style="margin-top:14px"><tbody>${games.map(g => `<tr class="rowlink" data-h="${V3.esc(V3.gameHref(g.name))}">
+        <td><div class="name">${gameLink(g.name)}</div></td><td class="r">${g.now != null ? full(g.now) : '<span class="faint">outside top 50</span>'}</td>
+        <td class="r">${g.now != null ? delta(change(g.now, g.yday)) : ""}</td></tr>`).join("")}</tbody></table>
+    </div>
+  </section>
+
+  <section class="section card">
+    <div class="card-h"><div><h2>Nearest rivals</h2><div class="card-sub">Publishers ranked either side by attention share, last 7 days</div></div><a class="link" href="/publishers">All publishers →</a></div>
+    <table class="t"><thead><tr><th>#</th><th>Publisher</th><th class="r">Share</th><th class="r">Avg daily viewers</th><th class="r">vs prior week</th></tr></thead>
+    <tbody>${neighbours.map(x => `<tr class="rowlink" data-h="${V3.esc(V3.pubHref(x.name))}" ${x.name === p.name ? 'style="background:var(--accent-soft)"' : ""}>
+      <td class="rank">${x.pos}</td><td><div class="name">${logoTile(x)}${pubLink(x.name)}</div></td><td class="r">${pct(x.share)}</td><td class="r">${full(x.viewers)}</td>
+      <td class="r">${x.wkPct != null ? delta(x.wkPct) : '<span class="faint">—</span>'}</td></tr>`).join("")}</tbody></table>
+  </section>
+
+  <section class="section"><div class="cite"><span>Cite this page: <code>INVST Gaming (${new Date(m.asOf).getUTCFullYear()}). ${esc(p.name)} Twitch attention share. invstgaming.co.uk/publishers/${p.slug}</code></span>
+    <button class="btn" onclick="navigator.clipboard?.writeText(location.href);this.textContent='Copied'">${V3.ICON.link} Copy link</button></div></section>`;
+
+  const S = () => [{name:"Attention share", color:"--s1", pts:shareHist}];
+  V3.lineChart(app.querySelector("#share"), {series:S(), height:280, area:true, fmtY:v => v.toFixed(v < 10 ? 1 : 0) + "%", aria:"Attention share over time"});
+  V3.wireChartTools(app, "share", {name:`invst-${p.slug}-share`, title:`${p.name}: attention share`, series:S});
+});
+</script>
+</body>
+</html>

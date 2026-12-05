@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Briefing · INVST Gaming</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/assets/v3.css?v=1">
+<script src="/assets/v3.js?v=1"></script>
+</head>
+<body>
+<main class="wrap" id="app"><div class="phead"><div class="skel" style="height:34px;width:60%"></div></div></main>
+<script>
+V3.page("index", (m, app) => {
+  const {compact, full, pct, esc, change, delta, gameLink, pubLink, info, spark, sampleTag, table, fmtDate, DAY} = V3;
+  const cur = [...m.games.values()].filter(g => g.now != null).sort((a,b) => b.now - a.now);
+  const games = cur.filter(g => !g.nongame);
+  const top = games[0];
+  const total = cur.filter(g => g.rank && g.rank <= 20).reduce((s,g) => s + g.now, 0), totalY = m.dayAgo.total;   /* like-for-like: Twitch's top 20 now vs then */
+  const pubs = [...m.pubs.values()].filter(p => p.pos).sort((a,b) => a.pos - b.pos);
+  const lead = pubs[0];
+  const active = (m.breakout.cohort || []).filter(c => c.trend !== "dropped");
+  const newest = [...active].sort((a,b) => b.entry_week - a.entry_week || b.latest - a.latest)[0];
+  const movers = games.filter(g => g.yday && g.now > 10000).map(g => ({g, p:change(g.now, g.yday)})).sort((a,b) => b.p - a.p);
+  const mover = movers[0];
+  const swing = [...m.gainers, ...m.fallers].sort((a,b) => Math.abs(b.change) - Math.abs(a.change))[0];
+  const twoYr = (m.movers.gainers || [])[0];
+  if (!top){ app.innerHTML = `<div class="phead"><h1>Twitch market briefing</h1><p class="sub">Data is unavailable right now. Please try again shortly.</p></div>`; return; }
+  const topD = change(top.now, top.yday);
+  const day = fmtDate(m.asOf, {weekday:"long", day:"numeric", month:"long", year:"numeric"});
+
+  app.innerHTML = `
+  <div class="phead">
+    <div class="crumbs">${day} · Twitch market briefing</div>
+    <h1>${esc(top.name)} is the most-watched game on Twitch right now</h1>
+    <p class="lede" style="margin-top:12px"><span class="q">It has</span> ${compact(top.now)} viewers<span class="q">${topD != null ? ` (${topD > 0 ? "up" : "down"} ${Math.abs(topD).toFixed(0)}% on this time yesterday)` : ""}.</span>
+      ${lead ? `${pubLink(lead.name)} <span class="q">holds</span> ${pct(lead.share)} <span class="q">of tracked game attention this week.</span>` : ""}
+      ${newest ? `<span class="q">The newest breakout is</span> ${gameLink(newest.category)}${newest.release_date ? `<span class="q">, released ${fmtDate(V3.parseDay(newest.release_date), {day:"numeric", month:"short"})}</span>` : ""}<span class="q">.</span>` : ""}</p>
+  </div>
+
+  <section class="grid g4">
+    <div class="card tile"><div class="label">Viewers across the top 20 ${info("now")}</div>
+      <div class="value">${compact(total)}</div><div class="ctx">${delta(change(total, totalY))} vs this time yesterday</div></div>
+    <div class="card tile"><div class="label">Most-watched game</div>
+      <div class="value">${compact(top.now)}</div><div class="ctx">${gameLink(top.name)} ${delta(topD)}</div></div>
+    <div class="card tile"><div class="label">Attention leader, 7 days ${info("share")}</div>
+      <div class="value">${lead ? pct(lead.share) : "—"}</div><div class="ctx">${lead ? pubLink(lead.name) : ""} ${lead?.wkPct != null ? delta(lead.wkPct) + " vs prior week" : ""}</div></div>
+    <div class="card tile"><div class="label">Newest breakout ${info("breakout")}</div>
+      <div class="value">${newest ? compact(newest.latest) : "—"}<small>avg daily peak</small></div><div class="ctx">${newest ? gameLink(newest.category) : "None this week"}</div></div>
+  </section>
+
+  <section class="grid g-main section">
+    <div class="card">
+      <div class="card-h"><div><h2>Top 10 right now</h2><div class="card-sub">Concurrent viewers in the latest snapshot, ranked by viewers</div></div>
+        <div class="chips" id="mode"><button class="chip on" data-m="games">Games</button><button class="chip" data-m="all">All categories</button></div></div>
+      <div id="top10"></div>
+      <div class="foot"><span>Trend = daily peak, last 30 days.</span><a class="link" href="/games">All games →</a></div>
+    </div>
+    <div class="card">
+      <div class="card-h"><div><h2>Who owns the attention</h2><div class="card-sub">Share of tracked game viewers, last 7 days ${info("share")}</div></div></div>
+      <div id="segbar"></div>
+      <table class="t" style="margin-top:14px"><tbody id="publist"></tbody></table>
+      <div class="foot"><span></span><a class="link" href="/publishers">All publishers →</a></div>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="card-h"><h2>What changed</h2></div>
+    <div class="grid g4" id="stories"></div>
+  </section>`;
+
+  /* top 10 */
+  const t10 = app.querySelector("#top10");
+  const rows = mode => (mode === "games" ? games : cur).slice(0, 10).map((g,i) => ({...g, pos:i+1, d:change(g.now, g.yday)}));
+  const tbl = table(t10, {rows:rows("games"), sortKey:null, href:r => V3.gameHref(r.name), cols:[
+    {key:"pos", label:"#", cls:"rank", fmt:v => v},
+    {key:"name", label:"Game", fmt:(v,r) => `<div class="name">${gameLink(v)}${r.nongame ? ` <span class="tag nongame">Non-game</span>` : ""}</div>`},
+    {key:"publisher", label:"Publisher", cls:"hide-sm", fmt:v => `<span class="sec">${v ? pubLink(v) : "—"}</span>`},
+    {key:"now", label:"Viewers", align:"r", fmt:v => full(v)},
+    {key:"d", label:"vs yesterday", align:"r", fmt:v => delta(v)},
+    {key:"daily", label:"30 days", nosort:true, cls:"hide-sm", fmt:(v,r) => spark(v.filter(p => p[0] > m.asOf - 30*DAY))},
+  ]});
+  app.querySelectorAll("#mode .chip").forEach(b => b.onclick = () => {
+    app.querySelectorAll("#mode .chip").forEach(x => x.classList.toggle("on", x === b)); tbl.update(rows(b.dataset.m)); });
+
+  /* publisher share bar: top 5 + other */
+  const top5 = pubs.slice(0, 5), other = Math.max(0, 100 - top5.reduce((s,p) => s + p.share, 0));
+  const cols = ["--s1","--s2","--s3","--s4","--s5"];
+  app.querySelector("#segbar").innerHTML = `<div class="seg-bar" role="img" aria-label="Publisher share of attention">${top5.map((p,i) =>
+    `<div style="flex:${p.share};background:var(${cols[i]});${i===3?"color:#0b0b0b":""}" title="${esc(p.name)}: ${pct(p.share)}">${p.share >= 7 ? pct(p.share,0) : ""}</div>`).join("")}
+    <div style="flex:${other};background:var(--surface-2);color:var(--ink-2)" title="All others: ${pct(other)}">${pct(other,0)}</div></div>
+    <div class="seg-legend">${top5.map((p,i) => `<a href="${V3.esc(V3.pubHref(p.name))}"><i style="background:var(${cols[i]})"></i>${esc(p.name)}</a>`).join("")}<span><i style="background:var(--surface-2);display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px"></i>Others</span></div>`;
+  app.querySelector("#publist").innerHTML = top5.map(p => `<tr class="rowlink" data-h="${V3.esc(V3.pubHref(p.name))}">
+    <td><div class="name">${V3.logoTile(p)}${pubLink(p.name)}</div></td><td class="r">${pct(p.share)}</td><td class="r">${p.wkPct != null ? delta(p.wkPct) : '<span class="faint">—</span>'}</td></tr>`).join("");
+
+  /* story cards: each links to the entity it's about */
+  const st = [];
+  if (mover) st.push({k:"Biggest move, 24h", t:mover.g.name, h:V3.gameHref(mover.g.name),
+    d:`${delta(mover.p)} to ${compact(mover.g.now)} viewers since this time yesterday`, go:"Open game page"});
+  if (newest) st.push({k:"New in the top 50", t:newest.category, h:V3.gameHref(newest.category),
+    d:`Released ${fmtDate(V3.parseDay(newest.release_date))}; ${compact(newest.latest)} average daily peak in its first week`, go:"Open game page"});
+  if (swing) st.push({k:"Publisher swing, 7 days", t:swing.name, h:V3.pubHref(swing.name),
+    d:`${delta(swing.pct)} (${swing.change > 0 ? "+" : "−"}${compact(Math.abs(swing.change))} average daily viewers) vs the week before`, go:"Open publisher page"});
+  if (twoYr) st.push({k:"Two years on", t:twoYr.category, h:V3.gameHref(twoYr.category),
+    d:`Peak viewers ${delta(twoYr.pct)} vs the same dates in ${m.movers.window?.then_year}: ${compact(twoYr.start)} → ${compact(twoYr.end)}`, go:"Open game page"});
+  app.querySelector("#stories").innerHTML = st.map(s => `<a class="card story" href="${V3.esc(s.h)}">
+    <div class="k">${s.k}</div><div class="t">${esc(s.t)}</div><div class="d">${s.d}</div><div class="go">${s.go} →</div></a>`).join("");
+});
+</script>
+</body>
+</html>

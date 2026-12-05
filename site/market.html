@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Market · INVST Gaming</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/assets/v3.css?v=1">
+<script src="/assets/v3.js?v=1"></script>
+</head>
+<body>
+<main class="wrap" id="app"><div class="phead"><div class="skel" style="height:34px;width:30%"></div></div></main>
+<script>
+V3.page("market", (m, app) => {
+  const {compact, full, pct, esc, change, delta, gameLink, info, sampleTag, fmtDate, fmtMonth, parseDay, DAY, windowed} = V3;
+  const cur = [...m.games.values()].filter(g => g.now != null).sort((a,b) => b.now - a.now);
+  const total = cur.filter(g => g.rank && g.rank <= 20).reduce((s,g) => s + g.now, 0);   /* like-for-like with yesterday's top 20 */
+  const gamesOnly = cur.filter(g => !g.nongame), gTotal = gamesOnly.reduce((s,g) => s + g.now, 0);
+  const top5 = gamesOnly.slice(0,5).reduce((s,g) => s + g.now, 0);
+  /* entities with real daily history, colour fixed per entity (never by rank) */
+  const COLORS = ["--s1","--s2","--s3","--s4","--s5","--s6","--s7","--s8"];
+  const hist = [...m.games.values()].filter(g => g.longHist).sort((a,b) => (b.now||0) - (a.now||0)).slice(0, 8);
+  hist.forEach((g,i) => g.color = COLORS[i]);
+  let sel = new Set(hist.slice(0, 4).map(g => g.name)), range = "90d";
+
+  app.innerHTML = `
+  <div class="phead">
+    <div class="crumbs">Market</div>
+    <h1>The Twitch market</h1>
+    <p class="sub">How viewing is spread across Twitch's top categories, how concentrated it is, and how it has shifted since 2024.</p>
+  </div>
+  <section class="grid g4">
+    <div class="card tile"><div class="label">Viewers across the top 20 ${info("now")}</div><div class="value">${compact(total)}</div>
+      <div class="ctx">${delta(change(total, m.dayAgo.total))} vs this time yesterday</div></div>
+    <div class="card tile"><div class="label">Share in non-game categories</div><div class="value">${pct((cur.reduce((s,g) => s + g.now, 0) - gTotal) / cur.reduce((s,g) => s + g.now, 0) * 100)}</div>
+      <div class="ctx">Just Chatting, IRL and similar</div></div>
+    <div class="card tile"><div class="label">Share held by the top 5 games</div><div class="value">${pct(top5 / gTotal * 100)}</div>
+      <div class="ctx">of game viewers in the top 50</div></div>
+    <div class="card tile"><div class="label">Categories tracked</div><div class="value">50</div>
+      <div class="ctx">Every 3 hours since Jun 2026; archive from Mar 2024</div></div>
+  </section>
+
+  <section class="section card">
+    <div class="card-h"><div><h2>Daily peak viewers by category</h2><div class="card-sub">Pick up to 4 to compare. Gaps = no data collected (Jan–Jun 2026)</div></div>
+      <div class="seg" id="range"><button data-r="30d">30D</button><button data-r="90d" class="on">90D</button><button data-r="1y">1Y</button><button data-r="all">All</button></div></div>
+    <div class="chips" id="pick" style="margin-bottom:12px"></div>
+    <div id="leg"></div><div id="trend"></div><div id="trend-table" hidden></div>
+    <div class="foot"><span>Daily for the last 90 days; monthly averages beyond that.</span>${V3.chartTools({id:"trend"})}</div>
+  </section>
+
+  <section class="grid g2 section">
+    <div class="card">
+      <div class="card-h"><div><h2>Monthly rank</h2><div class="card-sub">Rank among all Twitch categories. "50+" = outside the top 50 we track; blank = no data that month</div></div></div>
+      <div id="heat" class="tbl-wrap"></div>
+    </div>
+    <div class="card">
+      <div class="card-h"><div><h2>Two years on</h2><div class="card-sub">Peak viewers ${esc(fmtDate(parseDay(m.movers.window?.now_from || new Date(m.asOf).toISOString().slice(0,10)), {day:"numeric", month:"short"}))}–${esc(fmtDate(parseDay(m.movers.window?.now_to || new Date(m.asOf).toISOString().slice(0,10)), {day:"numeric", month:"short"}))}, ${m.movers.window?.now_year} vs the same dates in ${m.movers.window?.then_year}</div></div></div>
+      <div id="movers"></div>
+    </div>
+  </section>
+
+  <section class="section card">
+    <div class="card-h"><div><h2>Share by genre</h2><div class="card-sub">Share of tracked game viewers by primary genre (IGDB), 7-day average daily peak</div></div></div>
+    <div id="genres"></div>
+  </section>
+
+  <section class="section card">
+    <div class="card-h"><div><h2>Audience concentration</h2><div class="card-sub">Share of each category's viewers watching its top 10 streamers, monthly ${info("top10")}</div></div></div>
+    <div id="legc"></div><div id="conc"></div>
+  </section>`;
+
+  /* trend */
+  const S = () => hist.filter(g => sel.has(g.name)).map(g => ({name:g.name, color:g.color, pts:windowed(g.daily, range, m.asOf)}));
+  const pick = app.querySelector("#pick");
+  const drawPick = () => pick.innerHTML = hist.map(g => `<button class="chip ${sel.has(g.name)?"on":""}" data-n="${esc(g.name)}">
+    <i style="display:inline-block;width:10px;height:3px;border-radius:2px;background:var(${g.color});margin-right:6px;vertical-align:middle"></i>${esc(g.name)}</button>`).join("");
+  const el = app.querySelector("#trend");
+  const draw = () => {
+    app.querySelector("#leg").innerHTML = V3.legend(S());
+    const gap = (range === "1y" || range === "all") ? 40*DAY : 2.5*DAY;
+    if (el._o){ el._o.series = S(); el._o.gap = gap; el._o.xTicks = gap > DAY*3 ? "data" : null; el._o.fmtX = gap > DAY*3 ? fmtMonth : null; el._draw(); } else V3.lineChart(el, {series:S(), height:320, gap, aria:"Daily peak viewers by category"});
+  };
+  drawPick(); draw();
+  pick.onclick = e => { const b = e.target.closest(".chip"); if (!b) return; const n = b.dataset.n;
+    if (sel.has(n)) { if (sel.size > 1) sel.delete(n); } else { if (sel.size >= 4) sel.delete([...sel][0]); sel.add(n); }
+    drawPick(); draw(); };
+  app.querySelectorAll("#range button").forEach(b => b.onclick = () => {
+    app.querySelectorAll("#range button").forEach(x => x.classList.toggle("on", x === b)); range = b.dataset.r; draw(); });
+  V3.wireChartTools(app, "trend", {name:"invst-category-daily-peak", title:"Daily peak viewers by category", series:S});
+
+  /* heatmap: last 7 months */
+  const months = (m.rankings.months || []).map(parseDay), n = 7, mi = months.slice(-n);
+  const off = months.length - n;
+  const cell = r => {
+    if (r == null) return `<div class="c" style="background:var(--surface-2)"></div>`;
+    if (r > 50) return `<div class="c" style="background:var(--surface-2);color:var(--ink-3)" title="Rank ${r}">50+</div>`;
+    const a = Math.max(.12, 1 - (r - 1) / 30);
+    return `<div class="c" style="background:color-mix(in srgb, var(--s1) ${Math.round(a*100)}%, var(--surface-2));color:${a > .55 ? "#fff" : "var(--ink)"}" title="Rank ${r}">${r}</div>`;
+  };
+  app.querySelector("#heat").innerHTML = `<div class="heat" style="grid-template-columns:minmax(120px,1.4fr) repeat(${n},minmax(36px,1fr));min-width:480px">
+    <div></div>${mi.map(t => `<div class="h">${fmtMonth(t)}</div>`).join("")}
+    ${(m.rankings.series || []).map(s => `<div class="n">${gameLink(s.category)}</div>${s.rank.slice(off).map(cell).join("")}`).join("")}</div>`;
+
+  /* two-year movers: diverging bars */
+  const mv = [...(m.movers.gainers || []), ...(m.movers.fallers || [])].sort((a,b) => b.pct - a.pct);
+  const mx = Math.max(...mv.map(x => Math.abs(Math.max(-100, Math.min(x.pct, 300)))));
+  app.querySelector("#movers").innerHTML = `<table class="t"><tbody>${mv.map(x => { const w = Math.min(Math.abs(x.pct), 300) / mx * 50;
+    return `<tr class="rowlink" data-h="${V3.esc(V3.gameHref(x.category))}"><td style="width:38%"><div class="name" style="white-space:normal">${gameLink(x.category)}</div></td>
+    <td style="width:40%"><div style="position:relative;height:10px;background:linear-gradient(var(--axis),var(--axis)) 50% 0/1px 100% no-repeat">
+      <div style="position:absolute;top:0;height:10px;${x.pct >= 0 ? `left:50%;width:${w}%;background:var(--s1);border-radius:0 4px 4px 0` : `right:50%;width:${w}%;background:var(--s8);border-radius:4px 0 0 4px`}"></div></div></td>
+    <td class="r">${delta(x.pct, {abs:(x.pct > 0 ? "+" : "") + Math.round(x.pct) + "%"})}</td><td class="r hide-sm faint">${compact(x.start)} → ${compact(x.end)}</td></tr>`; }).join("")}</tbody></table>`;
+
+  /* genre share */
+  const gl = (m.genres || []).slice(0, 12), gmax = gl[0]?.share7 || 1;
+  app.querySelector("#genres").innerHTML = gl.length ? `<table class="t"><tbody>${gl.map(x => `<tr>
+    <td style="width:30%"><div class="name">${esc(x.genre)}</div></td>
+    <td><div class="sharebar"><div class="track"><div class="fill" style="width:${(x.share7 / gmax * 100).toFixed(1)}%"></div></div><span>${pct(x.share7)}</span></div></td>
+    <td class="r hide-sm">${full(x.viewers7)}</td></tr>`).join("")}</tbody></table>` : `<p class="faint">No genre data yet.</p>`;
+
+  /* concentration (live months only) */
+  const cm = (m.concentration.months || []).map(parseDay);
+  const cs = (m.concentration.series || []).filter(s => sel.has(s.category) || hist.slice(0,4).some(h => h.name === s.category)).slice(0, 4)
+    .map((s,i) => ({name:s.category, color:(hist.find(h => h.name === s.category)?.color) || COLORS[i], pts:s.pct.map((v,k) => [cm[k], v]).filter(p => p[1] != null && p[0] >= Date.UTC(2026,5,1))}));
+  app.querySelector("#legc").innerHTML = V3.legend(cs);
+  V3.lineChart(app.querySelector("#conc"), {series:cs, height:260, gap:40*DAY, xTicks:"data", fmtY:v => v + "%", fmtX:fmtMonth, tipX:t => fmtDate(t, {month:"long", year:"numeric"}), aria:"Top-10 streamer share by month"});
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Breakouts · INVST Gaming</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/assets/v3.css?v=1">
+<script src="/assets/v3.js?v=1"></script>
+</head>
+<body>
+<main class="wrap" id="app"><div class="phead"><div class="skel" style="height:34px;width:30%"></div></div></main>
+<script>
+V3.page("breakouts", (m, app) => {
+  const {compact, full, esc, gameLink, pubLink, info, statusTag, fmtDate, parseDay} = V3;
+  const bo = m.breakout, cohort = bo.cohort || [];
+  const weeks = Object.fromEntries((bo.weeks || []).map(w => [w.week_no, w]));
+  const lastWk = Math.max(0, ...(bo.weeks || []).map(w => w.week_no));
+  const active = cohort.filter(c => c.trend !== "dropped").sort((a,b) => b.latest - a.latest);
+  const thisWeek = cohort.filter(c => c.entry_week === lastWk);
+  const strongest = active[0];
+  const rows = cohort.map(c => ({...c, name:c.category, publisher:m.games.get(c.category)?.publisher,
+    weeksIn:c.series.length, entered:parseDay(weeks[c.entry_week]?.start || c.entry_week_start), released:parseDay(c.release_date)}));
+
+  app.innerHTML = `
+  <div class="phead">
+    <div class="crumbs">Breakouts</div>
+    <h1>New releases breaking into the top 50</h1>
+    <p class="sub">Games released in the last ${Number(bo.window_months) || 12} months that enter Twitch's top 50 for the first time. We draft them the week they arrive and follow them every week after. ${info("breakout")}</p>
+  </div>
+
+  <section class="grid g4">
+    <div class="card tile"><div class="label">Entered this week</div><div class="value">${thisWeek.length}</div>
+      <div class="ctx">${thisWeek.slice(0,2).map(c => gameLink(c.category)).join(" · ") || "None yet"}</div></div>
+    <div class="card tile"><div class="label">Still in the top 50</div><div class="value">${active.length}<small>of ${cohort.length}</small></div>
+      <div class="ctx">drafted over ${lastWk} weeks</div></div>
+    <div class="card tile"><div class="label">Strongest right now ${info("peak")}</div><div class="value">${compact(strongest?.latest)}<small>avg daily peak</small></div>
+      <div class="ctx">${strongest ? gameLink(strongest.category) : ""}</div></div>
+    <div class="card tile"><div class="label">Survival rate</div><div class="value">${Math.round(active.length / Math.max(1, cohort.length) * 100)}%</div>
+      <div class="ctx">of drafted games are still in the top 50</div></div>
+  </section>
+
+  <section class="section card">
+    <div class="card-h"><div><h2>Launch curves</h2><div class="card-sub">Average daily peak by week since each game entered the top 50 (games still in the top 50)</div></div>
+      <div class="ctrls"><div class="seg" id="scale"><button data-s="lin">Linear</button><button data-s="log" class="on">Log</button></div>${V3.chartTools({id:"curves"})}</div></div>
+    <div id="leg"></div><div id="curves"></div><div id="curves-table" hidden></div>
+  </section>
+
+  <section class="section card flush">
+    <div style="padding:16px 20px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;border-bottom:1px solid var(--line)">
+      <div><h2>Every drafted game</h2><div class="card-sub">Click a column to sort</div></div>
+      <div class="chips" id="f"><button class="chip on" data-f="active">Still in top 50</button><button class="chip" data-f="all">All ${cohort.length}</button></div></div>
+    <div id="tbl"></div>
+  </section>`;
+
+  const cols = ["--s1","--s2","--s3","--s4","--s5","--s6","--s7","--s8"];
+  const S = () => active.slice(0, 8).map((c,i) => ({name:c.category, color:cols[i],
+    pts:c.series.map(s => [s.week_no - c.entry_week + 1, s.avg_peak])}));
+  app.querySelector("#leg").innerHTML = V3.legend(S());
+  const cv = app.querySelector("#curves");
+  app.querySelectorAll("#scale button").forEach(b => b.onclick = () => {
+    app.querySelectorAll("#scale button").forEach(x => x.classList.toggle("on", x === b)); cv._o.log = b.dataset.s === "log"; cv._draw(); });
+  V3.lineChart(cv, {series:S(), height:320, log:true, xType:"num", fmtX:v => "Wk " + v, tipX:v => `Week ${v} in the top 50`, aria:"Launch curves"});
+  V3.wireChartTools(app, "curves", {name:"invst-breakout-curves", title:"Breakouts: average daily peak by week in the top 50", series:S, xLabel:"Week", fmtX:v => v});
+
+  let f = "active";
+  const R = () => rows.filter(r => f === "all" || r.trend !== "dropped");
+  const t = V3.table(app.querySelector("#tbl"), {rows:R(), sortKey:"latest", href:r => V3.gameHref(r.name), cols:[
+    {key:"name", label:"Game", fmt:v => `<div class="name">${gameLink(v)}</div>`},
+    {key:"trend", label:"Status", fmt:v => statusTag(v), sort:r => ({up:4,new:3,flat:2,down:1,dropped:0})[r.trend]},
+    {key:"publisher", label:"Publisher", cls:"hide-sm", fmt:v => `<span class="sec">${v ? pubLink(v) : "—"}</span>`},
+    {key:"released", label:"Released", cls:"hide-sm", fmt:v => fmtDate(v)},
+    {key:"entered", label:"Entered top 50", cls:"hide-sm", fmt:v => fmtDate(v)},
+    {key:"weeksIn", label:"Weeks tracked", align:"r", cls:"hide-sm"},
+    {key:"latest", label:"Latest avg daily peak", align:"r", fmt:v => full(v)},
+    {key:"peak", label:"Best week", align:"r", cls:"hide-sm", fmt:v => full(v)},
+    {key:"series", label:"Trajectory", nosort:true, fmt:v => V3.spark(v.map(s => [s.week_no, s.avg_peak]), {w:90})},
+  ]});
+  app.querySelectorAll("#f .chip").forEach(b => b.onclick = () => {
+    app.querySelectorAll("#f .chip").forEach(x => x.classList.toggle("on", x === b)); f = b.dataset.f; t.update(R()); });
+});
+</script>
+</body>
+</html>

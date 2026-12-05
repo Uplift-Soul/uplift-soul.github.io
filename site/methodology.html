@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Methodology · INVST Gaming</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/assets/v3.css?v=1">
+<script src="/assets/v3.js?v=1"></script>
+</head>
+<body>
+<main class="wrap" id="app">
+  <div class="phead">
+    <div class="crumbs">Methodology</div>
+    <h1>How we measure</h1>
+    <p class="sub">What every number on INVST Gaming means, where it comes from, and where it falls short.</p>
+  </div>
+  <div class="grid methgrid">
+    <nav class="toc"><a href="#source">Source & sampling</a><a href="#now">Viewers now</a><a href="#peak">Daily peak</a><a href="#hours">Hours watched</a>
+      <a href="#top10">Top-10 share</a><a href="#share">Attention share</a><a href="#breakout">Breakouts</a><a href="#rank">Rank</a><a href="#history">History we publish</a><a href="#limits">Limits</a><a href="#cite">Citing us</a></nav>
+    <article class="prose">
+      <h2 id="source">Source and sampling</h2>
+      <p>Every 3 hours, around the clock, we read Twitch's API for the <b>top 50 categories</b> and the live streams in each. Game details (release date, publisher, franchise, logo) come from <b>IGDB</b>. An archive from March 2024 to 2025 was sampled less often and only between about 09:00 and 23:00 UK time.</p>
+
+      <h2 id="now">Viewers now</h2>
+      <p>Concurrent viewers in the most recent snapshot, counting streams with 5 or more viewers. "vs yesterday" compares with the snapshot taken 24 hours earlier, so time-of-day effects cancel out.</p>
+
+      <h2 id="peak">Daily peak</h2>
+      <p>The busiest snapshot of each day. We compare <b>peaks, not averages</b>, because the archive skipped the overnight hours while the live feed doesn't. Averages across the two would show a false drop; peaks line up fairly.</p>
+
+      <h2 id="hours">Hours watched (estimated)</h2>
+      <p>Twitch doesn't publish hours watched. We estimate it as <b>viewers in each 3-hourly snapshot × 3 hours</b>, summed over the period. Treat it as a guide to scale and direction, not an exact figure. It's always labelled <span class="tag est">Est.</span></p>
+
+      <h2 id="top10">Top-10 streamer share</h2>
+      <p>The share of a game's viewers watching its 10 biggest channels. Above 70% we call a game <b>top-heavy</b>: its audience depends on a few streamers and can swing sharply if one of them stops.</p>
+
+      <h2 id="share">Attention share</h2>
+      <p>Each game is credited to one publisher (per IGDB). A publisher's share is its games' 7-day average daily peak divided by the total across all tracked games. Non-game categories such as Just Chatting are excluded. A publisher whose games fall out of the top 50 shows as −100%: viewing didn't stop, it just dropped below what we track.</p>
+
+      <h2 id="breakout">Breakouts</h2>
+      <p>A breakout is a game <b>released in the last 12 months</b> that enters the top 50 for the first time and wasn't there when live collection began. That excludes long-running games and annual franchises that were already in the top 50. Each week we draft the top 3 new entrants with an average daily peak of at least 5,000, then follow them weekly.</p>
+
+      <h2 id="rank">Rank</h2>
+      <p>Position among all Twitch categories in the latest snapshot. Monthly ranks use that month's average. "50+" means outside the top 50 we track.</p>
+
+      <h2 id="history">History we publish</h2>
+      <p>Game and publisher pages show <b>daily values for the last 90 days</b> and <b>monthly averages</b> before that.</p>
+
+      <h2 id="limits">Limits</h2>
+      <ul><li>Concurrent viewers only: no unique viewers, chat or watch time from Twitch.</li>
+        <li>Sampling every 3 hours can miss short spikes, such as a launch hour or a one-off event.</li>
+        <li>Data gap: no collection between the end of the archive and live collection starting on 5 June 2026.</li>
+        <li>Publisher attribution follows IGDB and can be wrong for co-published or licensed games.</li></ul>
+
+      <h2 id="cite">Citing us</h2>
+      <p>Each game and publisher page has a citation line and a stable link. Charts download as PNG with the source attached; tables download as CSV. Please credit <b>INVST Gaming (invstgaming.co.uk)</b>.</p>
+
+      <h2>Glossary</h2>
+      <dl id="gloss"></dl>
+    </article>
+  </div>
+</main>
+<script>
+V3.page("methodology", () => {
+  const names = {now:"Viewers now", peak:"Daily peak", hours:"Hours watched (est.)", top10:"Top-10 share", share:"Attention share", breakout:"Breakout", rank:"Rank"};
+  document.getElementById("gloss").innerHTML = Object.entries(V3.GLOSS).map(([k,v]) => `<dt>${names[k]}</dt><dd>${V3.esc(v)}</dd>`).join("");
+  if (location.hash) document.getElementById(decodeURIComponent(location.hash.slice(1)))?.scrollIntoView();
+});
+</script>
+</body>
+</html>
