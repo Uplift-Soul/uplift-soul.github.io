@@ -1,0 +1,15 @@
+{
+  // INVST Gaming site: static files built by tools/build.py into _site/, served by Cloudflare.
+  // No Worker code: requests go straight to the static assets.
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "invst-gaming",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./_site",
+    // /games -> games.html, /games/counter-strike -> games/counter-strike.html
+    "html_handling": "auto-trailing-slash",
+    // unknown paths get _site/404.html with a real 404 status
+    "not_found_handling": "404-page"
+  },
+  "preview_urls": true
+}
